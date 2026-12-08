@@ -16,6 +16,7 @@
 
 package org.springframework.util;
 
+import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Locale;
@@ -783,6 +784,33 @@ class StringUtilsTests {
 	@Test
 	void collectionToDelimitedStringWithNullValuesShouldNotFail() {
 		assertThat(StringUtils.collectionToCommaDelimitedString(Collections.singletonList(null))).isEqualTo("null");
+	}
+
+	@Test
+	void uriDecode() {
+		assertThat(StringUtils.uriDecode("", StandardCharsets.UTF_8)).isEqualTo("");
+		assertThat(StringUtils.uriDecode("foobar", StandardCharsets.UTF_8)).isEqualTo("foobar");
+		assertThat(StringUtils.uriDecode("foo%20bar", StandardCharsets.UTF_8)).isEqualTo("foo bar");
+		assertThat(StringUtils.uriDecode("T%C5%8Dky%C5%8D", StandardCharsets.UTF_8)).isEqualTo("Tōkyō");
+		assertThat(StringUtils.uriDecode("/Z%C3%BCrich", StandardCharsets.UTF_8)).isEqualTo("/Zürich");
+		assertThat(StringUtils.uriDecode("%20’", StandardCharsets.UTF_8)).isEqualTo(" ’");
+		assertThat(StringUtils.uriDecode("śpřìńġ", StandardCharsets.UTF_8)).isEqualTo("śpřìńġ");
+		assertThat(StringUtils.uriDecode("%20śpřìńġ", StandardCharsets.UTF_8)).isEqualTo(" śpřìńġ");
+	}
+
+	@Test
+	void uriDecodeKeepsCharactersAboveLatin1() {
+		// U+012E has 0x2E ('.') as its low byte; truncating it would forge a ".." path segment
+		assertThat(StringUtils.uriDecode("Į%2e/", StandardCharsets.UTF_8)).isEqualTo("Į./");
+	}
+
+	@Test
+	void uriDecodeInvalidSequence() {
+		assertThatIllegalArgumentException().isThrownBy(() -> StringUtils.uriDecode("foo%2", StandardCharsets.UTF_8));
+		assertThatIllegalArgumentException().isThrownBy(() -> StringUtils.uriDecode("foo%", StandardCharsets.UTF_8));
+		assertThatIllegalArgumentException().isThrownBy(() -> StringUtils.uriDecode("%", StandardCharsets.UTF_8));
+		assertThatIllegalArgumentException().isThrownBy(() -> StringUtils.uriDecode("%zz", StandardCharsets.UTF_8));
+		assertThatIllegalArgumentException().isThrownBy(() -> StringUtils.uriDecode("foo", null));
 	}
 
 }
